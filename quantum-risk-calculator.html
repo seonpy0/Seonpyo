@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>양자컴퓨팅 암호 해독 리스크 계산기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg-1:#1a1440;
+    --bg-2:#0B0E1A;
+    --bg-3:#08090F;
+    --panel:rgba(255,255,255,0.03);
+    --border:rgba(255,255,255,0.08);
+    --text:#E8E9F3;
+    --sub:#8B8FA3;
+    --dim:#6B7080;
+    --purple:#7B61FF;
+    --purple-soft:#B8ABFF;
+    --cyan:#00D9C0;
+    --cyan-soft:#5FEAD6;
+    --danger:#FF5470;
+    --warn:#FFB84D;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% -10%, var(--bg-1) 0%, var(--bg-2) 55%, var(--bg-3) 100%);
+    font-family:'Gothic A1', sans-serif;
+    color:var(--text);
+  }
+  .mono{font-family:'JetBrains Mono', monospace;}
+  .wrap{max-width:960px;margin:0 auto;padding:56px 24px 40px;}
+
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:5px 12px;border-radius:999px;font-size:12px;
+    background:rgba(123,97,255,0.15);
+    border:1px solid rgba(123,97,255,0.4);
+    color:var(--purple-soft);
+    margin-bottom:20px;
+  }
+  h1{
+    font-size:44px;font-weight:900;letter-spacing:-0.02em;
+    line-height:1.15;margin:0 0 12px;
+  }
+  .grad-text{
+    background:linear-gradient(90deg,var(--purple),var(--cyan));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lead{max-width:640px;color:var(--sub);font-size:15px;line-height:1.6;margin:0 0 40px;}
+
+  .section-label{
+    display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:16px;
+  }
+
+  .inst-grid{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:32px;
+  }
+  @media(max-width:640px){ .inst-grid{grid-template-columns:repeat(2,1fr);} h1{font-size:32px;} }
+
+  .inst-card{
+    text-align:left;padding:16px;border-radius:16px;cursor:pointer;
+    background:var(--panel);border:1px solid var(--border);
+    transition:all .15s ease;color:var(--text);font-family:inherit;
+  }
+  .inst-card:hover{border-color:rgba(123,97,255,0.4);}
+  .inst-card.active{
+    background:rgba(123,97,255,0.14);border:1px solid var(--purple);
+  }
+  .inst-card .label{font-weight:700;font-size:14px;margin-top:10px;}
+  .inst-card .bits{font-size:12px;color:var(--dim);margin-top:4px;}
+  .icon{width:18px;height:18px;display:block;color:var(--sub);}
+  .inst-card.active .icon{color:var(--purple-soft);}
+
+  .slider-box{
+    padding:20px;border-radius:16px;background:var(--panel);border:1px solid var(--border);margin-bottom:40px;
+  }
+  .slider-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+  .slider-top .lbl{font-size:14px;color:var(--sub);}
+  .slider-top .val{font-size:20px;font-weight:700;color:var(--cyan);}
+  input[type=range]{
+    width:100%;height:4px;border-radius:2px;background:#2A2E42;
+    -webkit-appearance:none;appearance:none;accent-color:var(--purple);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+    background:var(--purple);cursor:pointer;box-shadow:0 0 0 4px rgba(123,97,255,0.25);
+  }
+  .slider-ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:6px;}
+
+  .gauge{
+    position:relative;overflow:hidden;
+    border-radius:16px;padding:28px;margin-bottom:40px;
+    background:linear-gradient(135deg, rgba(20,24,41,0.9), rgba(11,14,26,0.9));
+  }
+  .gauge::after{
+    content:"";position:absolute;left:0;right:0;height:2px;
+    background:linear-gradient(90deg,transparent,rgba(123,97,255,0.9),transparent);
+    animation:scan 3.2s linear infinite;
+  }
+  @keyframes scan{0%{top:-5%;}100%{top:105%;}}
+
+  .gauge-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:20px;}
+  .gauge-title{display:flex;align-items:center;gap:8px;font-weight:900;font-size:18px;}
+  .gauge-chip{font-size:12px;padding:4px 8px;border-radius:6px;font-family:'JetBrains Mono',monospace;}
+  .gauge-desc{font-size:14px;color:#C5C8D8;margin-bottom:26px;}
+
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media(max-width:640px){ .stat-grid{grid-template-columns:1fr;} }
+  .stat-card{padding:20px;border-radius:12px;}
+  .stat-card.classical{background:rgba(123,97,255,0.08);border:1px solid rgba(123,97,255,0.25);}
+  .stat-card.quantum{background:rgba(0,217,192,0.08);border:1px solid rgba(0,217,192,0.25);}
+  .stat-head{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;}
+  .stat-head.c{color:var(--purple-soft);}
+  .stat-head.q{color:var(--cyan-soft);}
+  .stat-value{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:700;}
+  .stat-sub{font-size:12px;color:var(--dim);margin-top:4px;}
+
+  h2.chart-title{font-size:18px;font-weight:700;margin:0 0 4px;}
+  .chart-desc{font-size:12px;color:var(--dim);margin:0 0 16px;}
+  .chart-box{
+    padding:16px;border-radius:16px;background:var(--panel);border:1px solid var(--border);
+    height:340px;
+  }
+  .legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--sub);}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .swatch{width:12px;height:12px;border-radius:2px;display:inline-block;}
+
+  .footnote{font-size:12px;text-align:center;color:#4A4E5E;margin-top:32px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="badge">⚛ QUANTUM THREAT SIMULATOR — 교육·정책 참고용</div>
+  <h1>양자컴퓨팅 암호 해독<br><span class="grad-text">리스크 계산기</span></h1>
+  <p class="lead">
+    RSA 키 길이를 입력하면 현재 고전 컴퓨터와, 미래 대규모 양자컴퓨터가 등장했을 때의 예상 해독 시간을 비교합니다.
+    공개된 학술 연구(Gidney &amp; Ekerå, 2019 등)에 기반한 근사 모델이며, 실제 해독 코드나 방법을 제공하지 않습니다.
+  </p>
+
+  <div class="section-label">기관 유형 선택 (평균적인 키 길이를 자동 적용합니다)</div>
+  <div class="inst-grid" id="instGrid"></div>
+
+  <div class="slider-box">
+    <div class="slider-top">
+      <span class="lbl">RSA 키 길이 직접 입력</span>
+      <span class="val mono" id="bitsLabel">2048 bit</span>
+    </div>
+    <input type="range" id="bitsSlider" min="256" max="8192" step="16" value="2048" />
+    <div class="slider-ticks"><span>256</span><span>2048</span><span>4096</span><span>8192</span></div>
+  </div>
+
+  <div class="gauge" id="gaugeBox">
+    <div class="gauge-top">
+      <div class="gauge-title" id="gaugeTitle"></div>
+      <span class="gauge-chip mono" id="gaugeBitsChip"></span>
+    </div>
+    <p class="gauge-desc" id="gaugeDesc"></p>
+    <div class="stat-grid">
+      <div class="stat-card classical">
+        <div class="stat-head c">🖥 고전 컴퓨터 (GNFS 기준)</div>
+        <div class="stat-value" id="classicalValue"></div>
+        <div class="stat-sub">최상급 슈퍼컴퓨터 클러스터(~10¹⁸ ops/sec) 가정</div>
+      </div>
+      <div class="stat-card quantum">
+        <div class="stat-head q">⚛ 대규모 양자컴퓨터 (Shor 알고리즘)</div>
+        <div class="stat-value" id="quantumValue"></div>
+        <div class="stat-sub" id="qubitSub"></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="chart-title">표준 키 길이별 해독 시간 비교</h2>
+  <p class="chart-desc">막대 높이는 log 스케일(시간 기준)이며, 값이 클수록 안전합니다. 현재 선택된 키 길이는 강조 표시됩니다.</p>
+  <div class="chart-box"><canvas id="riskChart"></canvas></div>
+  <div class="legend">
+    <span><span class="swatch" style="background:#7B61FF"></span>고전 컴퓨터</span>
+    <span><span class="swatch" style="background:#00D9C0"></span>양자컴퓨터</span>
+  </div>
+
+  <p class="footnote">※ 본 도구는 공개 학술 자료 기반의 근사 시뮬레이션이며, 실제 암호 시스템의 정확한 해독 가능 여부를 보장하지 않습니다.</p>
+</div>
+
+<script>
+/* ----------------------------------------------------------------
+   수학 모델
+   - 고전 컴퓨터: GNFS 점근 복잡도 L_N[1/3,1.923], ~10^18 ops/sec 보정
+   - 양자 컴퓨터: Shor 알고리즘, Gidney & Ekerå(2019) 추정치
+     (RSA-2048 ≈ 8시간, 물리 큐비트 약 2천만 개)에 앵커링해 n^3 근사
+   ⚠ 교육·정책 참고용 근사 모델이며 실제 해독 절차를 제공하지 않습니다.
+----------------------------------------------------------------- */
+const GNFS_C = 1.923;
+const CLASSICAL_OPS_PER_YEAR = 3e25;
+
+function classicalYears(bits){
+  const lnN = bits * Math.LN2;
+  const lnlnN = Math.log(lnN);
+  const logOps = GNFS_C * Math.pow(lnN, 1/3) * Math.pow(lnlnN, 2/3);
+  const ops = Math.exp(logOps);
+  return ops / CLASSICAL_OPS_PER_YEAR;
+}
+function quantumYears(bits){
+  const hours = 8 * Math.pow(bits/2048, 3);
+  return hours / 24 / 365.25;
+}
+function estQubits(bits){
+  return 20000000 * Math.pow(bits/2048, 2);
+}
+function formatDuration(years){
+  const seconds = years * 365.25 * 24 * 3600;
+  if(seconds < 60) return seconds.toFixed(1) + "초";
+  const minutes = seconds/60;
+  if(minutes < 60) return minutes.toFixed(1) + "분";
+  const hours = minutes/60;
+  if(hours < 24) return hours.toFixed(1) + "시간";
+  const days = hours/24;
+  if(days < 365) return days.toFixed(1) + "일";
+  if(years < 1e4) return years.toFixed(1) + "년";
+  if(years < 1e8) return (years/1e4).toFixed(1) + "만 년";
+  if(years < 1e12) return (years/1e8).toFixed(1) + "억 년";
+  if(years < 1e16) return (years/1e12).toFixed(1) + "조 년";
+  return years.toExponential(2) + "년";
+}
+function formatQubits(q){
+  if(q < 1e4) return q.toFixed(0) + "개";
+  if(q < 1e8) return (q/1e4).toFixed(1) + "만 개";
+  return (q/1e8).toFixed(1) + "억 개";
+}
+function getRisk(bits){
+  const cy = classicalYears(bits);
+  if(cy < 50){
+    return { level:"danger", label:"위험", color:"#FF5470", glow:"rgba(255,84,112,0.35)",
+      desc:"현재의 고전 컴퓨터로도 실질적인 시간 내에 해독이 가능한 수준입니다." };
+  }
+  return { level:"caution", label:"주의", color:"#FFB84D", glow:"rgba(255,184,77,0.30)",
+    desc:"고전 컴퓨터로는 안전하지만, 대규모 양자컴퓨터 등장 시 해독될 수 있습니다 (하베스트 나우, 디크립트 레이터)." };
+}
+
+const INSTITUTIONS = [
+  { id:"bank", label:"은행", bits:2048, icon:"🏦" },
+  { id:"card", label:"카드사", bits:2048, icon:"💳" },
+  { id:"mall", label:"쇼핑몰", bits:1024, icon:"🛍" },
+  { id:"gov",  label:"정부기관", bits:3072, icon:"🏛" },
+];
+const STANDARD_BITS = [512, 1024, 2048, 3072, 4096, 8192];
+
+let selectedInst = "bank";
+let bits = 2048;
+let chart = null;
+
+const instGrid = document.getElementById("instGrid");
+const bitsSlider = document.getElementById("bitsSlider");
+const bitsLabel = document.getElementById("bitsLabel");
+const gaugeBox = document.getElementById("gaugeBox");
+const gaugeTitle = document.getElementById("gaugeTitle");
+const gaugeBitsChip = document.getElementById("gaugeBitsChip");
+const gaugeDesc = document.getElementById("gaugeDesc");
+const classicalValue = document.getElementById("classicalValue");
+const quantumValue = document.getElementById("quantumValue");
+const qubitSub = document.getElementById("qubitSub");
+
+function renderInstitutions(){
+  instGrid.innerHTML = "";
+  INSTITUTIONS.forEach(inst => {
+    const card = document.createElement("button");
+    card.className = "inst-card" + (selectedInst === inst.id ? " active" : "");
+    card.innerHTML = `
+      <span class="icon" style="font-size:18px;">${inst.icon}</span>
+      <div class="label">${inst.label}</div>
+      <div class="bits mono">${inst.bits}비트</div>
+    `;
+    card.addEventListener("click", () => {
+      selectedInst = inst.id;
+      bits = inst.bits;
+      bitsSlider.value = bits;
+      update();
+    });
+    instGrid.appendChild(card);
+  });
+}
+
+function update(){
+  bitsLabel.textContent = bits.toLocaleString() + " bit";
+  const cy = classicalYears(bits);
+  const qy = quantumYears(bits);
+  const qb = estQubits(bits);
+  const risk = getRisk(bits);
+
+  gaugeBox.style.border = `1px solid ${risk.color}55`;
+  gaugeBox.style.boxShadow = `0 0 60px ${risk.glow}`;
+  gaugeTitle.innerHTML = `<span style="color:${risk.color}">${risk.level === "danger" ? "🛡⚠" : "🛡✓"} 위험도: ${risk.label}</span>`;
+  gaugeBitsChip.textContent = bits + "비트 RSA";
+  gaugeBitsChip.style.background = risk.color + "22";
+  gaugeBitsChip.style.color = risk.color;
+  gaugeDesc.textContent = risk.desc;
+  classicalValue.textContent = formatDuration(cy);
+  quantumValue.textContent = formatDuration(qy);
+  qubitSub.textContent = "필요 물리 큐비트 추정: 약 " + formatQubits(qb);
+
+  renderInstitutions();
+  updateChart();
+}
+
+function updateChart(){
+  const labels = STANDARD_BITS.map(b => b + "비트");
+  const classicalData = STANDARD_BITS.map(b => Math.log10(classicalYears(b) * 8760 + 1));
+  const quantumData = STANDARD_BITS.map(b => Math.log10(quantumYears(b) * 8760 + 1));
+  const classicalText = STANDARD_BITS.map(b => formatDuration(classicalYears(b)));
+  const quantumText = STANDARD_BITS.map(b => formatDuration(quantumYears(b)));
+  const classicalColors = STANDARD_BITS.map(b => b === bits ? "#7B61FF" : "#3E3A66");
+  const quantumColors = STANDARD_BITS.map(b => b === bits ? "#00D9C0" : "#1F5C55");
+
+  if(chart){
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = classicalData;
+    chart.data.datasets[0].backgroundColor = classicalColors;
+    chart.data.datasets[0].meta = classicalText;
+    chart.data.datasets[1].data = quantumData;
+    chart.data.datasets[1].backgroundColor = quantumColors;
+    chart.data.datasets[1].meta = quantumText;
+    chart.update();
+    return;
+  }
+
+  const ctx = document.getElementById("riskChart").getContext("2d");
+  chart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label:"고전 컴퓨터", data: classicalData, backgroundColor: classicalColors, borderRadius: 4, meta: classicalText },
+        { label:"양자컴퓨터", data: quantumData, backgroundColor: quantumColors, borderRadius: 4, meta: quantumText },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { ticks:{ color:"#8B8FA3", font:{ family:"JetBrains Mono", size:11 } }, grid:{ display:false } },
+        y: { display:false }
+      },
+      plugins: {
+        legend: { display:false },
+        tooltip: {
+          backgroundColor:"#141829",
+          borderColor:"#2A2E42",
+          borderWidth:1,
+          titleColor:"#E8E9F3",
+          bodyColor:"#C5C8D8",
+          callbacks: {
+            label: function(context){
+              const meta = context.dataset.meta[context.dataIndex];
+              return context.dataset.label + ": " + meta;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+bitsSlider.addEventListener("input", (e) => {
+  selectedInst = null;
+  bits = Number(e.target.value);
+  update();
+});
+
+update();
+</script>
+</body>
+</html>
